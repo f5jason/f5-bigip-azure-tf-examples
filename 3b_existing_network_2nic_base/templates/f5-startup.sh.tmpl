@@ -1,0 +1,28 @@
+#!/bin/bash -x
+
+mkdir -p  /var/log/cloud /config/cloud /var/config/rest/downloads
+
+# Send output to log file and serial console
+LOG_FILE=/var/log/cloud/startup-script.log
+[[ ! -f $LOG_FILE ]] && touch $LOG_FILE || { echo "Run Only Once. Exiting"; exit; }
+npipe=/tmp/$$.tmp
+trap "rm -f $npipe" EXIT
+mknod $npipe p
+tee <$npipe -a $LOG_FILE /dev/ttyS0 &
+exec 1>&-
+exec 1>$npipe
+exec 2>&1
+
+echo "$(date +"%Y-%m-%dT%H:%M:%S.%3NZ") : Startup Script Start"
+
+# Create local account for testing
+create /auth user ${admin_username} password ${admin_password} shell bash partition-access add { all-partitions { role admin } }
+
+# Workaround for iAppsLX auth changes
+#tmsh modify sys db httpd.matchclient value false
+#bigstart restart httpd restnoded
+#sleep 60
+tmsh save sys config
+
+
+echo "$(date +"%Y-%m-%dT%H:%M:%S.%3NZ") : Startup Script Finish"
